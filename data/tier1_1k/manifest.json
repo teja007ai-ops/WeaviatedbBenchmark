@@ -1,0 +1,49 @@
+{
+  "created_utc": "2026-12-20T16:18:10.099634+00:00",
+  "input_path": "data/team_1k.jsonl",
+  "input_sha256": "c37b75663a1600349b0dc2c0bfe23eb961e48297cb86224462038fc761292213",
+  "max_rows": null,
+  "num_rows": 1000,
+  "num_queries": 200,
+  "seed": 42,
+  "query_mode": "title_only",
+  "embedding": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "dim": 384,
+    "device": "cpu",
+    "inference_dtype": "float32",
+    "storage_dtype": "float32",
+    "batch_size": 32,
+    "corpus_norm_range": [
+      1.0,
+      1.0
+    ],
+    "query_norm_range": [
+      1.0,
+      1.0
+    ]
+  },
+  "ground_truth": {
+    "top_k_requested": 100,
+    "unfiltered": {
+      "k_effective": 100,
+      "top1_score_min": 0.7145,
+      "top1_score_mean": 0.8924,
+      "top1_score_max": 0.9644
+    },
+    "filters": {
+      "sel65_sources_unpaywall": {
+        "subset_size": 640,
+        "k_effective": 100
+      },
+      "sel25_sources_scienceparseplus": {
+        "subset_size": 273,
+        "k_effective": 100
+      },
+      "sel05_s2fieldsofstudy_business": {
+        "subset_size": 52,
+        "k_effective": 52
+      }
+    }
+  }
+}

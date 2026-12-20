@@ -1,0 +1,22 @@
+# Python / env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Weaviate binary & runtime persistence data
+weaviate
+weaviate.tar.gz
+weaviate_data/
+LICENSE
+README.md
+
+# Large datasets & frozen vector matrices (keep tiny team_1k audit/manifest if desired)
+data/*.jsonl
+data/tier*/corpus.parquet
+data/tier*/queries.parquet
+data/tier*/*.npy
+
+# Temporary smoke outputs
+results/verify_all_*
+*.log
