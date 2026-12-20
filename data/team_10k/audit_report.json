@@ -1,0 +1,271 @@
+{
+  "total_rows": 10500,
+  "unique_source_values": {
+    "pes2o/s2ag": 10500
+  },
+  "issues": {
+    "empty_title": {
+      "count": 0,
+      "pct": 0.0,
+      "sample_ids": []
+    },
+    "empty_abstract": {
+      "count": 0,
+      "pct": 0.0,
+      "sample_ids": []
+    },
+    "mid_sentence_start": {
+      "count": 58,
+      "pct": 0.55,
+      "sample_ids": [
+        "9282761",
+        "13034822",
+        "12421890",
+        "88493785",
+        "20988633"
+      ]
+    },
+    "truncated_or_ellipsis": {
+      "count": 773,
+      "pct": 7.36,
+      "sample_ids": [
+        "258557951",
+        "270728917",
+        "60560430",
+        "110297470",
+        "1097910"
+      ]
+    },
+    "xml_or_pdf_junk": {
+      "count": 241,
+      "pct": 2.3,
+      "sample_ids": [
+        "227232333",
+        "60560430",
+        "110297470",
+        "53598616",
+        "15415757"
+      ]
+    },
+    "empty_s2fieldsofstudy": {
+      "count": 14,
+      "pct": 0.13,
+      "sample_ids": [
+        "33641310",
+        "262581828",
+        "258911007",
+        "31243822",
+        "2615619"
+      ]
+    },
+    "empty_sources": {
+      "count": 0,
+      "pct": 0.0,
+      "sample_ids": []
+    },
+    "non_cs_leakage": {
+      "count": 2527,
+      "pct": 24.07,
+      "sample_ids": [
+        "214415018",
+        "14277034",
+        "9282761",
+        "29297865",
+        "204701132"
+      ]
+    },
+    "non_empty_payload": {
+      "count": 0,
+      "pct": 0.0,
+      "sample_ids": []
+    }
+  },
+  "text_len_stats": {
+    "min": 325,
+    "p50": 1059.0,
+    "p95": 1938.2,
+    "p99": 2825.2,
+    "max": 6100
+  },
+  "top_s2fieldsofstudy": [
+    {
+      "value": "Computer Science",
+      "count": 7973,
+      "pct": 75.93
+    },
+    {
+      "value": "Engineering",
+      "count": 3303,
+      "pct": 31.46
+    },
+    {
+      "value": "Business",
+      "count": 677,
+      "pct": 6.45
+    },
+    {
+      "value": "Mathematics",
+      "count": 638,
+      "pct": 6.08
+    },
+    {
+      "value": "Environmental Science",
+      "count": 626,
+      "pct": 5.96
+    },
+    {
+      "value": "Medicine",
+      "count": 614,
+      "pct": 5.85
+    },
+    {
+      "value": "Physics",
+      "count": 511,
+      "pct": 4.87
+    },
+    {
+      "value": "Education",
+      "count": 390,
+      "pct": 3.71
+    },
+    {
+      "value": "Biology",
+      "count": 233,
+      "pct": 2.22
+    },
+    {
+      "value": "Economics",
+      "count": 192,
+      "pct": 1.83
+    },
+    {
+      "value": "Psychology",
+      "count": 166,
+      "pct": 1.58
+    },
+    {
+      "value": "Linguistics",
+      "count": 125,
+      "pct": 1.19
+    },
+    {
+      "value": "Materials Science",
+      "count": 113,
+      "pct": 1.08
+    },
+    {
+      "value": "Sociology",
+      "count": 89,
+      "pct": 0.85
+    },
+    {
+      "value": "Art",
+      "count": 82,
+      "pct": 0.78
+    }
+  ],
+  "top_sources": [
+    {
+      "value": "MAG",
+      "count": 7956,
+      "pct": 75.77
+    },
+    {
+      "value": "Unpaywall",
+      "count": 6701,
+      "pct": 63.82
+    },
+    {
+      "value": "ScienceParseMerged",
+      "count": 6224,
+      "pct": 59.28
+    },
+    {
+      "value": "DBLP",
+      "count": 5684,
+      "pct": 54.13
+    },
+    {
+      "value": "IEEE",
+      "count": 4962,
+      "pct": 47.26
+    },
+    {
+      "value": "Grobid",
+      "count": 3602,
+      "pct": 34.3
+    },
+    {
+      "value": "Anansi",
+      "count": 3462,
+      "pct": 32.97
+    },
+    {
+      "value": "Crossref",
+      "count": 3317,
+      "pct": 31.59
+    },
+    {
+      "value": "MergedPDFExtraction",
+      "count": 3265,
+      "pct": 31.1
+    },
+    {
+      "value": "ScienceParsePlus",
+      "count": 3010,
+      "pct": 28.67
+    },
+    {
+      "value": "Crawler",
+      "count": 1879,
+      "pct": 17.9
+    },
+    {
+      "value": "CiteSeerX",
+      "count": 1244,
+      "pct": 11.85
+    },
+    {
+      "value": "ACM",
+      "count": 840,
+      "pct": 8.0
+    },
+    {
+      "value": "Medline",
+      "count": 591,
+      "pct": 5.63
+    },
+    {
+      "value": "ArXiv",
+      "count": 399,
+      "pct": 3.8
+    }
+  ],
+  "selected_filters": [
+    {
+      "bucket_name": "sel50_sources_ieee",
+      "field": "sources",
+      "value": "IEEE",
+      "count": 4962,
+      "target_selectivity": 0.5,
+      "actual_selectivity": 0.4726
+    },
+    {
+      "bucket_name": "sel10_sources_citeseerx",
+      "field": "sources",
+      "value": "CiteSeerX",
+      "count": 1244,
+      "target_selectivity": 0.1,
+      "actual_selectivity": 0.1185
+    },
+    {
+      "bucket_name": "sel01_s2fieldsofstudy_materials_science",
+      "field": "s2fieldsofstudy",
+      "value": "Materials Science",
+      "count": 113,
+      "target_selectivity": 0.01,
+      "actual_selectivity": 0.0108
+    }
+  ],
+  "filter_warnings": []
+}

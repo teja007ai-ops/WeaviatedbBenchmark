@@ -290,6 +290,22 @@ def test_fetch_tier2_and_heldout() -> None:
         assert len(ok) == 2 and all(q["query_type"] == "held_out" and q["target_idx"] == -1 for q in ok)
 
 
+def test_parquet_corpus_loader() -> None:
+    pq_path = ROOT / "cs_pes2o_10500.parquet"
+    if not pq_path.is_file():
+        return
+    rows = p1.load_corpus(pq_path)
+    assert len(rows) == 10_500
+    assert rows[0]["row_idx"] == 0 and rows[-1]["row_idx"] == 10_499
+    # Regression guard: Parquet list columns decode as numpy.ndarray, never drop them to [].
+    assert len(rows[0]["sources"]) > 0
+    assert len(rows[0]["s2fieldsofstudy"]) > 0
+    assert rows[0]["payload"] == {}
+    rep = p1.audit_data(rows, targets=(0.50, 0.10, 0.01), min_count=50)
+    assert len(rep["selected_filters"]) == 3
+    assert all(b["count"] >= 50 for b in rep["selected_filters"])
+
+
 def main() -> None:
     tests = [
         test_load_jsonl_adversarial,
@@ -299,6 +315,7 @@ def main() -> None:
         test_weaviate_utils_guards,
         test_runner_and_analyzer_guards,
         test_fetch_tier2_and_heldout,
+        test_parquet_corpus_loader,
     ]
     for fn in tests:
         fn()

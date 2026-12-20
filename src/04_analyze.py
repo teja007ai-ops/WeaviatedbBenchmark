@@ -156,7 +156,14 @@ def build_report(csv_path: Path, data_dir: Path) -> str:
             "",
         ]
 
-    # Simple naive linear projection table (explicitly labeled as upper-bound caveat in Tier 1).
+    # Scale-aware linear projection (explicitly labeled as rough upper-bound / GC-sensitive estimate).
+    target_n = 200_000 if n_rows < 100_000 else 57_000_000
+    target_label = "200k" if target_n == 200_000 else "57M"
+    caveat = (
+        "Upper-Bound Only — Fixed Overhead Inflates Tier 1"
+        if n_rows < 100_000
+        else "Rough Single-Point RSS Projection — Sensitive to Go GC & Fixed Overhead"
+    )
     proj_rows = []
     for _, r in build_df.iterrows():
         idle_mb_per_row = r["idle_ram_mb"] / n_rows
@@ -165,19 +172,19 @@ def build_report(csv_path: Path, data_dir: Path) -> str:
             {
                 "config": r["config"],
                 "idle_ram_mb": r["idle_ram_mb"],
-                "proj_200k_gb": round(idle_mb_per_row * 200_000 / 1024.0, 2),
-                "disk_200k_gb": round(disk_mb_per_row * 200_000 / 1024.0, 2),
+                "proj_ram_gb": round(idle_mb_per_row * target_n / 1024.0, 2),
+                "proj_disk_gb": round(disk_mb_per_row * target_n / 1024.0, 2),
             }
         )
     parts += [
-        "## 6. Naive Linear Projection to 200k Rows (Upper-Bound Only — Fixed Overhead Inflates Tier 1)",
+        f"## 6. Naive Linear Projection to {target_label} Rows ({caveat})",
         _md_table(
             pd.DataFrame(proj_rows),
             [
                 ("config", "Config"),
                 ("idle_ram_mb", "Measured Idle RAM (MiB)"),
-                ("proj_200k_gb", "Naive 200k RAM (GiB)"),
-                ("disk_200k_gb", "Naive 200k Disk (GiB)"),
+                ("proj_ram_gb", f"Naive {target_label} RAM (GiB)"),
+                ("proj_disk_gb", f"Naive {target_label} Disk (GiB)"),
             ],
         ),
         "",
