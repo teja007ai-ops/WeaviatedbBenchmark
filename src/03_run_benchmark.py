@@ -138,19 +138,30 @@ def _measure_deep_recall(
     collection: Any,
     query_lists: list[list[float]],
     gt: np.ndarray,
+    ef: int,
 ) -> tuple[float | None, float | None]:
-    """Measure Recall@50 and Recall@100 separately so larger `limit` never skews @10 latency."""
+    """Measure Recall@50 and Recall@100 only when `ef >= k`.
+
+    Weaviate HNSW enforces `effective_ef = max(ef, limit)`. Calling `limit=100` while
+    `ef=32` or `ef=64` silently overrides `ef` to 100, producing duplicate results.
+    """
     k_eff = gt.shape[1]
-    if k_eff < 50:
+    want_50 = k_eff >= 50 and ef >= 50
+    want_100 = k_eff >= 100 and ef >= 100
+    if not want_50 and not want_100:
         return None, None
-    limit = min(100, k_eff)
+    limit = 100 if want_100 else 50
     r50, r100 = [], []
     for i, qvec in enumerate(query_lists):
         ids, _ = _search_once(collection, qvec, limit=limit)
-        r50.append(_recall_at_k(ids, gt[i], 50))
-        if k_eff >= 100:
+        if want_50:
+            r50.append(_recall_at_k(ids, gt[i], 50))
+        if want_100:
             r100.append(_recall_at_k(ids, gt[i], 100))
-    return round(float(np.mean(r50)), 4), (round(float(np.mean(r100)), 4) if r100 else None)
+    return (
+        round(float(np.mean(r50)), 4) if r50 else None,
+        round(float(np.mean(r100)), 4) if r100 else None,
+    )
 
 
 def _measure_qps(
@@ -160,8 +171,8 @@ def _measure_qps(
     n_threads: int,
     limit: int,
     min_total_queries: int = 400,
-) -> tuple[float, float, int]:
-    """Measure steady throughput paired strictly with the Recall@10 achieved under that load."""
+) -> tuple[float, float, int, dict[str, float]]:
+    """Measure steady throughput, Recall@10, and real concurrent P50/P95/P99 latency."""
     if n_threads <= 0:
         raise ValueError(f"n_threads must be positive (got {n_threads}).")
     if min_total_queries <= 0:
@@ -170,19 +181,26 @@ def _measure_qps(
     reps = max(1, (min_total_queries + n_q - 1) // n_q)
     work_indices = [i % n_q for i in range(reps * n_q)]
 
-    def _task(idx: int) -> float:
-        ids, _ = _search_once(collection, query_lists[idx], limit=limit)
-        return _recall_at_k(ids, gt[idx], limit)
+    def _task(idx: int) -> tuple[float, float]:
+        ids, elapsed_ms = _search_once(collection, query_lists[idx], limit=limit)
+        return _recall_at_k(ids, gt[idx], limit), elapsed_ms
 
     t0 = time.perf_counter()
     if n_threads == 1:
-        recalls = [_task(idx) for idx in work_indices]
+        results = [_task(idx) for idx in work_indices]
     else:
         with ThreadPoolExecutor(max_workers=n_threads) as pool:
-            recalls = list(pool.map(_task, work_indices))
+            results = list(pool.map(_task, work_indices))
     wall_sec = time.perf_counter() - t0
+    recalls = [r[0] for r in results]
+    lat_arr = np.asarray([r[1] for r in results], dtype=np.float64)
+    conc_lats = {
+        "latency_p50_ms": round(float(np.percentile(lat_arr, 50)), 3),
+        "latency_p95_ms": round(float(np.percentile(lat_arr, 95)), 3),
+        "latency_p99_ms": round(float(np.percentile(lat_arr, 99)), 3),
+    }
     total = len(work_indices)
-    return round(total / wall_sec, 2), round(float(np.mean(recalls)), 4), total
+    return round(total / wall_sec, 2), round(float(np.mean(recalls)), 4), total, conc_lats
 
 
 def _append_csv_rows(csv_path: Path, rows: list[dict[str, Any]]) -> None:
@@ -237,7 +255,7 @@ def run_benchmark(args: argparse.Namespace) -> None:
             corpus_size=num_corpus,
         )
 
-        # Sample RAM continuously across insert + async indexing + background compression.
+        # Keep RamMonitor alive through insert, async compression, AND idle settle so peak >= idle.
         with wutils.RamMonitor(runtime=args.runtime, unit=args.unit, pid=args.weaviate_pid) as mon:
             batch_insert_sec = wutils.ingest_corpus(col, corpus_df, corpus_vecs, batch_size=args.batch_size)
             async_compress_sec, is_compressed = wutils.wait_until_ready(
@@ -247,7 +265,10 @@ def run_benchmark(args: argparse.Namespace) -> None:
                 expected_count=num_corpus,
                 timeout_sec=args.ready_timeout_sec,
             )
-        peak_build_ram_mb = round(mon.peak_mb, 2)
+            if args.idle_wait_sec > 0:
+                time.sleep(args.idle_wait_sec)
+            idle_ram_mb = wutils.sample_ram_mb(runtime=args.runtime, unit=args.unit, pid=args.weaviate_pid)["current_mb"]
+        peak_build_ram_mb = round(max(mon.peak_mb, idle_ram_mb), 2)
         ram_source = mon.source
         total_build_sec = round(batch_insert_sec + async_compress_sec, 4)
 
@@ -256,9 +277,6 @@ def run_benchmark(args: argparse.Namespace) -> None:
             f"compressed={is_compressed} peak_ram={peak_build_ram_mb:.1f} MiB ({ram_source})"
         )
 
-        if args.idle_wait_sec > 0:
-            time.sleep(args.idle_wait_sec)
-        idle_ram_mb = wutils.sample_ram_mb(runtime=args.runtime, unit=args.unit, pid=args.weaviate_pid)["current_mb"]
         disk = wutils.measure_disk_mb(args.weaviate_data_dir)
         print(
             f"Steady-state: idle_ram={idle_ram_mb:.1f} MiB | "
@@ -301,7 +319,7 @@ def run_benchmark(args: argparse.Namespace) -> None:
                 _run_warmup(col, query_lists, n_warmup=args.warmup_queries, limit=args.top_k)
 
                 st_metrics, lats = _measure_single_thread(col, query_lists, gt_unfiltered, limit=args.top_k)
-                r50, r100 = _measure_deep_recall(col, query_lists, gt_unfiltered)
+                r50, r100 = _measure_deep_recall(col, query_lists, gt_unfiltered, ef=ef)
                 if args.config == "baseline":
                     baseline_max_recall10 = max(baseline_max_recall10, st_metrics["recall_at_10"])
 
@@ -318,7 +336,7 @@ def run_benchmark(args: argparse.Namespace) -> None:
                     )
 
                 for n_threads in args.threads:
-                    qps, qps_r10, total_exec = _measure_qps(
+                    qps, qps_r10, total_exec, conc_lats = _measure_qps(
                         col,
                         query_lists,
                         gt_unfiltered,
@@ -326,7 +344,7 @@ def run_benchmark(args: argparse.Namespace) -> None:
                         limit=args.top_k,
                         min_total_queries=args.min_qps_queries,
                     )
-                    # Only attach c=1 latency percentiles to threads=1 so concurrent rows are never misread.
+                    # threads=1 logs clean isolated c=1 latency; threads>1 logs true concurrent latency.
                     lat_fields = (
                         {
                             "latency_p50_ms": st_metrics["latency_p50_ms"],
@@ -334,7 +352,7 @@ def run_benchmark(args: argparse.Namespace) -> None:
                             "latency_p99_ms": st_metrics["latency_p99_ms"],
                         }
                         if n_threads == 1
-                        else {"latency_p50_ms": "", "latency_p95_ms": "", "latency_p99_ms": ""}
+                        else conc_lats
                     )
                     row = {
                         **base_row,
@@ -358,8 +376,8 @@ def run_benchmark(args: argparse.Namespace) -> None:
                     csv_rows.append(row)
                     print(
                         f"  ef={ef:>3d} thr={n_threads} | R@10={qps_r10:.4f} | "
-                        f"P50={st_metrics['latency_p50_ms']:.2f}ms P95={st_metrics['latency_p95_ms']:.2f}ms "
-                        f"P99={st_metrics['latency_p99_ms']:.2f}ms | QPS={qps:.1f}"
+                        f"P50={lat_fields['latency_p50_ms']:.2f}ms P95={lat_fields['latency_p95_ms']:.2f}ms "
+                        f"P99={lat_fields['latency_p99_ms']:.2f}ms | QPS={qps:.1f}"
                     )
 
             # Filtered metadata search evaluated at fixed mid-ef (64 when present, else first ef).
